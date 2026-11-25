@@ -1,72 +1,153 @@
 class Migration {
   static final List<String> tables = [
-    '''CREATE TABLE accounts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          type TEXT NOT NULL,
-          createdAt TEXT NOT NULL
-        )''',
-    '''CREATE TABLE users (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          email TEXT NOT NULL UNIQUE,
-          password TEXT NOT NULL,
-          accountId INTEGER NOT NULL,
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )''',
-    '''CREATE TABLE financial_areas (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          accountId INTEGER NOT NULL,
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )''',
-    '''CREATE TABLE transaction_categories (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          financialAreaId INTEGER NOT NULL,
-          accountId INTEGER NOT NULL,
-          FOREIGN KEY (financialAreaId) REFERENCES financial_areas(id),
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )''',
-    '''CREATE TABLE institutions (
-          id INTEGER PRIMARY KEY AUTOINCREMENT, 
-          name TEXT, 
-          image TEXT
-       )''',
-    '''CREATE TABLE bank_accounts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          balance REAL NOT NULL DEFAULT 0,
-          accountId INTEGER NOT NULL,
-          institutionId INTEGER, 
-          FOREIGN KEY(institutionId) REFERENCES institutions(id),
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )''',
-    '''CREATE TABLE contacts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          type TEXT NOT NULL,
-          accountId INTEGER NOT NULL,
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )''',
-    '''CREATE TABLE transactions (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          description TEXT,
-          value REAL NOT NULL,
-          date TEXT NOT NULL,
-          status TEXT NOT NULL,
-          financialAreaId INTEGER NOT NULL,
-          categoryId INTEGER,
-          bankAccountOriginId INTEGER NOT NULL,
-          bankAccountDestinationId INTEGER,
-          contactId INTEGER,
-          accountId INTEGER NOT NULL,
-          FOREIGN KEY (financialAreaId) REFERENCES financial_areas(id),
-          FOREIGN KEY (categoryId) REFERENCES categories(id),
-          FOREIGN KEY (bankAccountOriginId) REFERENCES bank_accounts(id),
-          FOREIGN KEY (bankAccountDestinationId) REFERENCES bank_accounts(id),
-          FOREIGN KEY (contactId) REFERENCES contacts(id),
-          FOREIGN KEY (accountId) REFERENCES accounts(id)
-        )'''
+    '''
+    CREATE TABLE users (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      createdAt TEXT NOT NULL
+    )
+    ''',
+    '''
+    CREATE TABLE transaction_categories (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      userUuid TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
+      syncStatus TEXT NOT NULL DEFAULT 'pending'
+        CHECK (syncStatus IN ('pending', 'synced')),
+      synchronizedAt TEXT,
+
+      FOREIGN KEY (userUuid) REFERENCES users(uuid),
+
+      UNIQUE (uuid, userUuid)
+    )
+    ''',
+    '''
+    CREATE TABLE transactions (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      description TEXT,
+      amount INTEGER NOT NULL CHECK (amount > 0),
+      date TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+      categoryUuid TEXT NOT NULL,
+      userUuid TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
+      syncStatus TEXT NOT NULL DEFAULT 'pending'
+        CHECK (syncStatus IN ('pending', 'synced')),
+      synchronizedAt TEXT,
+
+      FOREIGN KEY (userUuid)
+        REFERENCES users(uuid),
+
+      FOREIGN KEY (categoryUuid, userUuid)
+        REFERENCES transaction_categories(uuid, userUuid)
+    )
+    ''',
+    '''
+    CREATE TABLE products (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      name TEXT NOT NULL,
+      description TEXT,
+      unit TEXT NOT NULL,
+      userUuid TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
+      syncStatus TEXT NOT NULL DEFAULT 'pending'
+        CHECK (syncStatus IN ('pending', 'synced')),
+      synchronizedAt TEXT,
+
+      FOREIGN KEY (userUuid) REFERENCES users(uuid),
+
+      UNIQUE (uuid, userUuid)
+    )
+    ''',
+    '''
+    CREATE TABLE stock_movements (
+      uuid TEXT PRIMARY KEY NOT NULL,
+      productUuid TEXT NOT NULL,
+      type TEXT NOT NULL CHECK (type IN ('entry', 'exit')),
+      quantity REAL NOT NULL CHECK (quantity > 0),
+      description TEXT,
+      date TEXT NOT NULL,
+      userUuid TEXT NOT NULL,
+      createdAt TEXT NOT NULL,
+      updatedAt TEXT NOT NULL,
+      deletedAt TEXT,
+      syncStatus TEXT NOT NULL DEFAULT 'pending'
+        CHECK (syncStatus IN ('pending', 'synced')),
+      synchronizedAt TEXT,
+
+      FOREIGN KEY (userUuid)
+        REFERENCES users(uuid),
+
+      FOREIGN KEY (productUuid, userUuid)
+        REFERENCES products(uuid, userUuid)
+        )
+    ''',
+    syncCursors
   ];
+
+  static final List<String> indexes = [
+    '''
+    CREATE INDEX idx_categories_user
+    ON transaction_categories(userUuid)
+    ''',
+    '''
+    CREATE INDEX idx_transactions_user
+    ON transactions(userUuid)
+    ''',
+    '''
+    CREATE INDEX idx_transactions_category
+    ON transactions(categoryUuid)
+    ''',
+    '''
+    CREATE INDEX idx_transactions_date
+    ON transactions(date)
+    ''',
+    '''
+    CREATE INDEX idx_products_user
+    ON products(userUuid)
+    ''',
+    '''
+    CREATE INDEX idx_stock_movements_user
+    ON stock_movements(userUuid)
+    ''',
+    '''
+    CREATE INDEX idx_stock_movements_product
+    ON stock_movements(productUuid)
+    ''',
+    '''
+    CREATE INDEX idx_categories_sync
+    ON transaction_categories(syncStatus)
+    ''',
+    '''
+    CREATE INDEX idx_transactions_sync
+    ON transactions(syncStatus)
+    ''',
+    '''
+    CREATE INDEX idx_products_sync
+    ON products(syncStatus)
+    ''',
+    '''
+    CREATE INDEX idx_stock_movements_sync
+    ON stock_movements(syncStatus)
+    ''',
+  ];
+
+  static const String syncCursors = '''
+  CREATE TABLE sync_cursors (
+    userUuid TEXT PRIMARY KEY NOT NULL,
+    cursor TEXT,
+
+    FOREIGN KEY (userUuid)
+      REFERENCES users(uuid)
+  )
+''';
 }

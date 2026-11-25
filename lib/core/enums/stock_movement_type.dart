@@ -1,0 +1,4 @@
+enum StockMovementType {
+  entry,
+  exit,
+}

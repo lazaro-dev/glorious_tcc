@@ -1,15 +1,12 @@
-import 'package:flutter/material.dart';
-import 'package:glorious_tcc/data/repositories/auth_repository.dart';
-import 'package:glorious_tcc/data/repositories/user_repository.dart';
-import 'package:glorious_tcc/data/services/auth_service.dart';
-import 'package:glorious_tcc/data/services/session_service.dart';
-import 'package:glorious_tcc/ui/core/routes/app_routes.dart';
-import 'package:glorious_tcc/ui/core/viewmodels/auth_view_model.dart';
-import 'package:glorious_tcc/ui/screens/auth/login/login_screen.dart';
-import 'package:glorious_tcc/ui/screens/bank_account/bank_account_screen.dart';
-import 'package:glorious_tcc/ui/screens/home/home_screen.dart';
-import 'package:glorious_tcc/ui/screens/welcome/welcome_screen.dart';
+import 'package:glorious_tcc/app/app_dependencies.dart';
+import 'package:glorious_tcc/core/routes/auth_route_guard.dart';
+import 'package:glorious_tcc/core/services/app_startup_service.dart';
+import 'package:glorious_tcc/core/services/session_service.dart';
+import 'package:glorious_tcc/features/auth/pages/login_page.dart';
+import 'package:glorious_tcc/features/home/pages/home_page.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -17,51 +14,60 @@ class App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
-        providers: [
-          Provider<AuthRepository>(
-            create: (_) => AuthRepository(),
-          ),
-          Provider<UserRepository>(
-            create: (_) => UserRepository(),
-          ),
-          Provider<SessionService>(
-            create: (_) => SessionService(),
-          ),
-          Provider<AuthService>(
-            create: (context) => AuthService(
-              context.read<UserRepository>(),
-              context.read<SessionService>(),
+      providers: AppDependencies.providers,
+      child: MaterialApp(
+        title: 'Glorious',
+        debugShowCheckedModeBanner: false,
+        onGenerateRoute: AuthRouteGuard.onGenerateRoute,
+        home: const AppStartupGate(),
+      ),
+    );
+  }
+}
+
+class AppStartupGate extends StatelessWidget {
+  const AppStartupGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Consumer<AppStartupService>(
+      builder: (context, startupService, child) {
+        if (startupService.status == AppStartupStatus.initializing) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
             ),
-          ),
-          Provider<AuthViewModel>(
-            create: (context) => AuthViewModel(
-              context.read<AuthService>(),
+          );
+        }
+
+        if (startupService.status == AppStartupStatus.error) {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Não foi possível inicializar a aplicação.',
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: startupService.retry,
+                    child: const Text('Tentar novamente'),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-        child: MaterialApp(
-          title: 'Flutter Demo',
-          theme: ThemeData(
-            useMaterial3: true,
-            // primarySwatch: Colors.purple,
-            primaryColor: Colors.deepPurpleAccent,
-            scaffoldBackgroundColor: Colors.deepPurpleAccent,
-            // brightness: Brightness.dark
-          ),
-          debugShowCheckedModeBanner: false,
-          initialRoute: AppRoutes.welcome,
-          routes: {
-            AppRoutes.welcome: (context) => WelcomeScreen(
-                  viewModel: context.read<AuthViewModel>(),
-                ),
-            AppRoutes.login: (context) => LoginScreen(
-                  viewModel: context.read<AuthViewModel>(),
-                ),
-            AppRoutes.home: (context) => const HomeScreen(
-                // viewModel: context.read<AuthViewModel>(),
-                ),
-            AppRoutes.bankAccount: (context) => const BankAccountScreen(),
+          );
+        }
+
+        return Consumer<SessionService>(
+          builder: (context, sessionService, child) {
+            return sessionService.isAuthenticated
+                ? const HomePage()
+                : const LoginPage();
           },
-        ));
+        );
+      },
+    );
   }
 }
