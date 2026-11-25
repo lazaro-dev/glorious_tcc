@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:glorious_tcc/ui/core/routes/app_routes.dart';
 import 'package:glorious_tcc/ui/core/viewmodels/auth_view_model.dart';
 import 'package:glorious_tcc/ui/widgets/custom/menu/drawer_item.dart';

@@ -1,7 +1,7 @@
 // Implementação padrão usando ChangeNotifier
 import 'package:glorious_tcc/ui/core/state/state_manager.dart';
 import 'package:glorious_tcc/ui/core/state/view_state.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 // import 'state_manager.dart';
 
 class ChangeNotifierState<T> extends ChangeNotifier implements StateManager<T> {
