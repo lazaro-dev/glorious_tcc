@@ -1,8 +1,12 @@
-
+import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
+import 'package:glorious_tcc/core/enums/sync_status.dart';
+import 'package:glorious_tcc/core/enums/transaction_type.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:glorious_tcc/core/sync/entities/sync_change.dart';
+import 'package:glorious_tcc/core/sync/entities/sync_remote_change.dart';
 import 'package:glorious_tcc/core/sync/entities/sync_response.dart';
 import 'package:glorious_tcc/core/sync/repositories/sync_repository.dart';
+import 'package:glorious_tcc/core/sync/storage/sync_cursor_storage.dart';
 import 'package:glorious_tcc/features/categories/entities/category.dart';
 import 'package:glorious_tcc/features/categories/repositories/category_repository.dart';
 
@@ -21,6 +25,7 @@ class SyncService {
   final ProductRepository _productRepository;
   final StockMovementRepository _stockMovementRepository;
   final SessionService _sessionService;
+  final SyncCursorStorage _cursorStorage;
 
   SyncService({
     required SyncRepository syncRepository,
@@ -29,12 +34,25 @@ class SyncService {
     required ProductRepository productRepository,
     required StockMovementRepository stockMovementRepository,
     required SessionService sessionService,
+    required SyncCursorStorage cursorStorage,
   })  : _syncRepository = syncRepository,
         _categoryRepository = categoryRepository,
         _transactionRepository = transactionRepository,
         _productRepository = productRepository,
         _stockMovementRepository = stockMovementRepository,
-        _sessionService = sessionService;
+        _sessionService = sessionService,
+        _cursorStorage = cursorStorage;
+
+  Future<void> synchronize() async {
+    if (!_sessionService.isOnline) {
+      throw StateError(
+        'A sincronização exige uma sessão online.',
+      );
+    }
+
+    await pushPendingChanges();
+    await pullRemoteChanges();
+  }
 
   Future<void> pushPendingChanges() async {
     final userUuid = _sessionService.requireCurrentUserUuid;
@@ -58,12 +76,135 @@ class SyncService {
     // 3. Envia as alterações para a API.
     final response = await _syncRepository.push(changes: changes);
 
-    if (!response.success) {
-      throw StateError('Não foi possível enviar as alterações.');
-    }
-
     // 4. Atualiza localmente somente os registros confirmados pelo servidor.
     await _processPushResponse(response, changes);
+  }
+
+  Future<void> pullRemoteChanges() async {
+    final userUuid = _sessionService.requireCurrentUserUuid;
+
+    var cursor = await _cursorStorage.read(userUuid) ?? '0';
+
+    while (true) {
+      final response = await _syncRepository.pull(
+        cursor: cursor,
+        limit: 100,
+      );
+
+      for (final change in response.changes) {
+        await _applyRemoteChange(
+          change: change,
+          userUuid: userUuid,
+        );
+      }
+
+      // O cursor só avança depois de aplicar toda a página.
+      await _cursorStorage.save(
+        userUuid: userUuid,
+        cursor: response.nextCursor.toString(),
+      );
+
+      cursor = response.nextCursor.toString();
+
+      if (!response.hasMore) break;
+    }
+  }
+
+  Future<void> _applyRemoteChange({
+    required SyncRemoteChange change,
+    required String userUuid,
+  }) async {
+    final data = change.data;
+
+    switch (change.entity) {
+      case 'category':
+        await _categoryRepository.upsertFromRemote(
+          Category(
+            uuid: change.uuid,
+            name: data['name'] as String,
+            type: TransactionType.values.byName(
+              data['type'] as String,
+            ),
+            userUuid: userUuid,
+            createdAt: _parseDate(data['createdAt'])!,
+            updatedAt: _parseDate(data['updatedAt'])!,
+            deletedAt: _parseDate(data['deletedAt']),
+            syncStatus: SyncStatus.synced,
+            synchronizedAt: DateTime.now().toUtc(),
+          ),
+        );
+        break;
+
+      case 'product':
+        await _productRepository.upsertFromRemote(
+          Product(
+            uuid: change.uuid,
+            name: data['name'] as String,
+            description: data['description'] as String?,
+            unit: data['unit'] as String,
+            userUuid: userUuid,
+            createdAt: _parseDate(data['createdAt'])!,
+            updatedAt: _parseDate(data['updatedAt'])!,
+            deletedAt: _parseDate(data['deletedAt']),
+            syncStatus: SyncStatus.synced,
+            synchronizedAt: DateTime.now().toUtc(),
+          ),
+        );
+        break;
+
+      case 'financial_transaction':
+        await _transactionRepository.upsertFromRemote(
+          FinancialTransaction(
+            uuid: change.uuid,
+            description: data['description'] as String?,
+            amount: (data['amount'] as num).toInt(),
+            date: _parseDate(data['date'])!,
+            type: TransactionType.values.byName(
+              data['type'] as String,
+            ),
+            categoryUuid: data['categoryUuid'] as String,
+            userUuid: userUuid,
+            createdAt: _parseDate(data['createdAt'])!,
+            updatedAt: _parseDate(data['updatedAt'])!,
+            deletedAt: _parseDate(data['deletedAt']),
+            syncStatus: SyncStatus.synced,
+            synchronizedAt: DateTime.now().toUtc(),
+          ),
+        );
+        break;
+
+      case 'stock_movement':
+        await _stockMovementRepository.upsertFromRemote(
+          StockMovement(
+            uuid: change.uuid,
+            productUuid: data['productUuid'] as String,
+            type: StockMovementType.values.byName(
+              data['type'] as String,
+            ),
+            quantity: (data['quantity'] as num).toDouble(),
+            description: data['description'] as String?,
+            date: _parseDate(data['date'])!,
+            userUuid: userUuid,
+            createdAt: _parseDate(data['createdAt'])!,
+            updatedAt: _parseDate(data['updatedAt'])!,
+            deletedAt: _parseDate(data['deletedAt']),
+            syncStatus: SyncStatus.synced,
+            synchronizedAt: DateTime.now().toUtc(),
+          ),
+        );
+        break;
+
+      default:
+        throw UnsupportedError(
+          'Entidade de sincronização desconhecida: ${change.entity}',
+        );
+    }
+  }
+
+  DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
+
+    return DateTime.parse(value as String).toUtc();
   }
 
   SyncChange _categoryToChange(Category category) {
@@ -148,26 +289,70 @@ class SyncService {
     List<SyncChange> changes,
   ) async {
     final changesByKey = {
-      for (final change in changes)
-        '${change.entity}:${change.uuid}': change,
+      for (final change in changes) '${change.entity}:${change.uuid}': change,
     };
 
-    for (final result in response.results) {
-      if (!result.isSynced) continue;
+    final userUuid = _sessionService.requireCurrentUserUuid;
 
+    for (final result in response.results) {
       final key = '${result.entity}:${result.uuid}';
       final change = changesByKey[key];
 
       if (change == null) continue;
 
-      final synchronizedAt =
-          result.synchronizedAt ?? DateTime.now().toUtc();
+      if (result.isRejected) {
+        final message = result.message;
+
+        switch (result.entity) {
+          case 'category':
+            await _categoryRepository.markAsRejected(
+              uuid: result.uuid,
+              userUuid: userUuid,
+              expectedUpdatedAt: change.updatedAt,
+              message: message,
+            );
+            break;
+
+          case 'product':
+            await _productRepository.markAsRejected(
+              uuid: result.uuid,
+              userUuid: userUuid,
+              expectedUpdatedAt: change.updatedAt,
+              message: message,
+            );
+            break;
+
+          case 'financial_transaction':
+            await _transactionRepository.markAsRejected(
+              uuid: result.uuid,
+              userUuid: userUuid,
+              expectedUpdatedAt: change.updatedAt,
+              message: message,
+            );
+            break;
+
+          case 'stock_movement':
+            await _stockMovementRepository.markAsRejected(
+              uuid: result.uuid,
+              userUuid: userUuid,
+              expectedUpdatedAt: change.updatedAt,
+              message: message,
+            );
+            break;
+        }
+
+        continue;
+      }
+
+      if (!result.isSynced) continue;
+
+      final synchronizedAt = result.synchronizedAt ?? DateTime.now().toUtc();
 
       switch (result.entity) {
         case 'category':
           await _categoryRepository.markAsSynced(
             uuid: result.uuid,
-            userUuid: _sessionService.requireCurrentUserUuid,
+            userUuid: userUuid,
             expectedUpdatedAt: change.updatedAt,
             synchronizedAt: synchronizedAt,
           );
@@ -176,7 +361,7 @@ class SyncService {
         case 'product':
           await _productRepository.markAsSynced(
             uuid: result.uuid,
-            userUuid: _sessionService.requireCurrentUserUuid,
+            userUuid: userUuid,
             expectedUpdatedAt: change.updatedAt,
             synchronizedAt: synchronizedAt,
           );
@@ -185,7 +370,7 @@ class SyncService {
         case 'financial_transaction':
           await _transactionRepository.markAsSynced(
             uuid: result.uuid,
-            userUuid: _sessionService.requireCurrentUserUuid,
+            userUuid: userUuid,
             expectedUpdatedAt: change.updatedAt,
             synchronizedAt: synchronizedAt,
           );
@@ -194,7 +379,7 @@ class SyncService {
         case 'stock_movement':
           await _stockMovementRepository.markAsSynced(
             uuid: result.uuid,
-            userUuid: _sessionService.requireCurrentUserUuid,
+            userUuid: userUuid,
             expectedUpdatedAt: change.updatedAt,
             synchronizedAt: synchronizedAt,
           );

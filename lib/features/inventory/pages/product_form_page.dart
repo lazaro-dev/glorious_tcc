@@ -1,9 +1,10 @@
 
+import 'package:glorious_tcc/features/inventory/controllers/product_controller.dart';
+import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../controllers/product_controller.dart';
-import '../entities/product.dart';
+
 
 class ProductFormPage extends StatefulWidget {
   final Product? product;

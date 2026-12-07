@@ -1,4 +1,7 @@
+
 import 'package:flutter/foundation.dart';
+import 'package:glorious_tcc/core/services/session_service.dart';
+import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 import 'package:glorious_tcc/features/auth/services/auth_service.dart';
 
 enum AuthStatus {
@@ -10,16 +13,24 @@ enum AuthStatus {
 
 class AuthController extends ChangeNotifier {
   final AuthService _authService;
+  final SyncService _syncService;
+  final SessionService _sessionService;
 
   AuthStatus _status = AuthStatus.initial;
   String? _errorMessage;
+  String? _syncErrorMessage;
 
   AuthController({
     required AuthService authService,
-  }) : _authService = authService;
+    required SyncService syncService,
+    required SessionService sessionService,
+  })  : _authService = authService,
+        _syncService = syncService,
+        _sessionService = sessionService;
 
   AuthStatus get status => _status;
   String? get errorMessage => _errorMessage;
+  String? get syncErrorMessage => _syncErrorMessage;
 
   bool get isLoading => _status == AuthStatus.loading;
 
@@ -36,6 +47,16 @@ class AuthController extends ChangeNotifier {
         email: email.trim(),
         password: password,
       );
+
+      // Sincroniza somente quando a autenticação foi online.
+      if (_sessionService.isOnline) {
+        try {
+          await _syncService.synchronize();
+        } catch (error) {
+          // A falha de sincronização não invalida o login.
+          _syncErrorMessage = error.toString();
+        }
+      }
 
       _status = AuthStatus.success;
       notifyListeners();
@@ -83,6 +104,7 @@ class AuthController extends ChangeNotifier {
 
       _status = AuthStatus.initial;
       _errorMessage = null;
+      _syncErrorMessage = null;
     } catch (error) {
       _setError(error);
     }
@@ -93,12 +115,14 @@ class AuthController extends ChangeNotifier {
   void reset() {
     _status = AuthStatus.initial;
     _errorMessage = null;
+    _syncErrorMessage = null;
     notifyListeners();
   }
 
   void _setLoading() {
     _status = AuthStatus.loading;
     _errorMessage = null;
+    _syncErrorMessage = null;
     notifyListeners();
   }
 

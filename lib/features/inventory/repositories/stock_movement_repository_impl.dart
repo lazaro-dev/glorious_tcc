@@ -41,6 +41,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
             : _dateToString(movement.deletedAt!),
         'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [
@@ -82,8 +83,9 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
       {
         'deletedAt': _dateToString(deletedAt),
         'updatedAt': _dateToString(deletedAt),
-        'syncStatus': 'pending',
+        'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [uuid, userUuid],
@@ -102,8 +104,34 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
     await db.update(
       'stock_movements',
       {
-        'syncStatus': 'synced',
+        'syncStatus': SyncStatus.synced.name,
         'synchronizedAt': _dateToString(synchronizedAt),
+        'syncMessage': null,
+      },
+      where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
+      whereArgs: [
+        uuid,
+        userUuid,
+        _dateToString(expectedUpdatedAt),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markAsRejected({
+    required String uuid,
+    required String userUuid,
+    required DateTime expectedUpdatedAt,
+    required String? message,
+  }) async {
+    final db = await _database.database;
+
+    await db.update(
+      'stock_movements',
+      {
+        'syncStatus': SyncStatus.rejected.name,
+        'synchronizedAt': null,
+        'syncMessage': message,
       },
       where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
       whereArgs: [
@@ -137,6 +165,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
     WHERE productUuid = ?
       AND userUuid = ?
       AND deletedAt IS NULL
+      AND syncStatus != 'rejected'
     ''',
       [productUuid, userUuid],
     );
@@ -192,15 +221,15 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
 
     final result = await db.query(
       'stock_movements',
-      where: 'userUuid = ? AND syncStatus = ?',
+      where: 'userUuid = ? AND syncStatus IN (?, ?)',
       whereArgs: [
         userUuid,
         SyncStatus.pending.name,
+        SyncStatus.rejected.name,
       ],
       orderBy: 'createdAt ASC',
     );
 
-    // Inclui movimentações excluídas logicamente.
     return result.map(_fromMap).toList();
   }
 
@@ -211,7 +240,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
     await db.transaction((txn) async {
       final existing = await txn.query(
         'stock_movements',
-        columns: ['userUuid'],
+        columns: ['userUuid', 'syncStatus'],
         where: 'uuid = ?',
         whereArgs: [movement.uuid],
         limit: 1,
@@ -224,10 +253,16 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
         );
       }
 
+      if (existing.isNotEmpty &&
+          existing.first['syncStatus'] == SyncStatus.pending.name) {
+        return;
+      }
+
       final data = _toMap(movement);
 
       data['syncStatus'] = SyncStatus.synced.name;
       data['synchronizedAt'] = _dateToString(DateTime.now());
+      data['syncMessage'] = null;
 
       if (existing.isEmpty) {
         await txn.insert('stock_movements', data);
@@ -385,7 +420,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
         {
           'deletedAt': _dateToString(deletedAt),
           'updatedAt': _dateToString(deletedAt),
-          'syncStatus': 'pending',
+          'syncStatus': SyncStatus.pending.name,
           'synchronizedAt': null,
         },
         where: 'uuid = ? AND userUuid = ?',
@@ -422,6 +457,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
     WHERE productUuid = ?
       AND userUuid = ?
       AND deletedAt IS NULL
+      AND syncStatus != 'rejected'
       ${excludingUuid != null ? 'AND uuid != ?' : ''}
     ''',
       [
@@ -452,6 +488,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
       'synchronizedAt': movement.synchronizedAt == null
           ? null
           : _dateToString(movement.synchronizedAt!),
+      'syncMessage': movement.syncMessage,
     };
   }
 
@@ -477,6 +514,7 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
       synchronizedAt: map['synchronizedAt'] == null
           ? null
           : DateTime.parse(map['synchronizedAt'] as String),
+      syncMessage: map['syncMessage'] as String?,
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:glorious_tcc/core/config/app_config.dart';
 import 'package:glorious_tcc/core/network/api_client.dart';
 import 'package:glorious_tcc/core/services/app_startup_service.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
+import 'package:glorious_tcc/core/sync/repositories/sync_repository.dart';
 import 'package:glorious_tcc/core/sync/repositories/sync_repository_impl.dart';
 import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 import 'package:glorious_tcc/core/sync/storage/sync_cursor_storage.dart';
@@ -10,7 +11,6 @@ import 'package:glorious_tcc/data/database/sqflite_database.dart';
 import 'package:glorious_tcc/features/auth/controllers/auth_controller.dart';
 import 'package:glorious_tcc/features/auth/repositories/auth_repository.dart';
 import 'package:glorious_tcc/features/auth/repositories/auth_repository_impl.dart';
-import 'package:glorious_tcc/features/auth/repositories/fake_auth_repository.dart';
 import 'package:glorious_tcc/features/auth/repositories/user_repository.dart';
 import 'package:glorious_tcc/features/auth/repositories/user_repository_impl.dart';
 import 'package:glorious_tcc/features/auth/services/auth_service.dart';
@@ -86,7 +86,6 @@ class AppDependencies {
         ),
 
         Provider<AuthRepository>(
-          // create: (_) => FakeAuthRepository(),
           create: (context) => AuthRepositoryImpl(
             apiClient: context.read<ApiClient>(),
           ),
@@ -128,9 +127,40 @@ class AppDependencies {
           ),
         ),
 
+        // Armazenamento do cursor de sincronização
+        Provider<SyncCursorStorage>(
+          create: (context) => SyncCursorStorageImpl(
+            database: context.read<SqfliteDatabase>(),
+          ),
+        ),
+
+// Repositório de sincronização
+        Provider<SyncRepository>(
+          create: (context) => SyncRepositoryImpl(
+            apiClient: context.read<ApiClient>(),
+            tokenStorage: context.read<TokenStorage>(),
+          ),
+        ),
+
+// Serviço de sincronização
+        Provider<SyncService>(
+          create: (context) => SyncService(
+            syncRepository: context.read<SyncRepository>(),
+            categoryRepository: context.read<CategoryRepository>(),
+            transactionRepository:
+                context.read<FinancialTransactionRepository>(),
+            productRepository: context.read<ProductRepository>(),
+            stockMovementRepository: context.read<StockMovementRepository>(),
+            sessionService: context.read<SessionService>(),
+            cursorStorage: context.read<SyncCursorStorage>(),
+          ),
+        ),
+
         ChangeNotifierProvider<AuthController>(
           create: (context) => AuthController(
             authService: context.read<AuthService>(),
+            sessionService: context.read<SessionService>(),
+            syncService: context.read<SyncService>(),
           ),
         ),
 
@@ -169,7 +199,7 @@ class AppDependencies {
           ),
         ),
 
-        Provider<ProductController>(
+        ChangeNotifierProvider<ProductController>(
           create: (context) => ProductController(
             service: context.read<ProductService>(),
           ),
@@ -183,7 +213,7 @@ class AppDependencies {
           ),
         ),
 
-        Provider<StockMovementController>(
+        ChangeNotifierProvider<StockMovementController>(
           create: (context) => StockMovementController(
             service: context.read<StockMovementService>(),
           ),
@@ -203,16 +233,18 @@ class AppDependencies {
         ),
         Provider<SyncService>(
           create: (context) => SyncService(
-              syncRepository: SyncRepositoryImpl(
-                apiClient: context.read<ApiClient>(),
-                tokenStorage: context.read<TokenStorage>(),
-              ),
-              categoryRepository: context.read<CategoryRepository>(),
-              transactionRepository:
-                  context.read<FinancialTransactionRepository>(),
-              productRepository: context.read<ProductRepository>(),
-              stockMovementRepository: context.read<StockMovementRepository>(),
-              sessionService: context.read<SessionService>()),
+            syncRepository: SyncRepositoryImpl(
+              apiClient: context.read<ApiClient>(),
+              tokenStorage: context.read<TokenStorage>(),
+            ),
+            categoryRepository: context.read<CategoryRepository>(),
+            transactionRepository:
+                context.read<FinancialTransactionRepository>(),
+            productRepository: context.read<ProductRepository>(),
+            stockMovementRepository: context.read<StockMovementRepository>(),
+            sessionService: context.read<SessionService>(),
+            cursorStorage: context.read<SyncCursorStorage>(),
+          ),
         ),
       ];
 }

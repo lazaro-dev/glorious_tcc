@@ -17,21 +17,22 @@ class FinancialTransaction {
 
   final SyncStatus syncStatus;
   final DateTime? synchronizedAt;
+  final String? syncMessage;
 
-  const FinancialTransaction({
-    required this.uuid,
-    this.description,
-    required this.amount,
-    required this.date,
-    required this.type,
-    required this.categoryUuid,
-    required this.userUuid,
-    required this.createdAt,
-    required this.updatedAt,
-    this.deletedAt,
-    this.syncStatus = SyncStatus.pending,
-    this.synchronizedAt,
-  });
+  const FinancialTransaction(
+      {required this.uuid,
+      this.description,
+      required this.amount,
+      required this.date,
+      required this.type,
+      required this.categoryUuid,
+      required this.userUuid,
+      required this.createdAt,
+      required this.updatedAt,
+      this.deletedAt,
+      this.syncStatus = SyncStatus.pending,
+      this.synchronizedAt,
+      this.syncMessage});
 
   bool get isDeleted => deletedAt != null;
 

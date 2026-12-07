@@ -13,6 +13,7 @@ class Category {
 
   final SyncStatus syncStatus;
   final DateTime? synchronizedAt;
+  final String? syncMessage;
 
   const Category({
     required this.uuid,
@@ -24,6 +25,7 @@ class Category {
     this.deletedAt,
     this.syncStatus = SyncStatus.pending,
     this.synchronizedAt,
+    this.syncMessage
   });
 
   bool get isDeleted => deletedAt != null;

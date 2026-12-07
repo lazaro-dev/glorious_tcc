@@ -64,6 +64,7 @@ class CategoryPageContent extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _openCategoryForm(context),
         child: const Icon(Icons.add),
       ),

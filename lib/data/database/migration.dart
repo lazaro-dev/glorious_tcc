@@ -18,8 +18,9 @@ class Migration {
       updatedAt TEXT NOT NULL,
       deletedAt TEXT,
       syncStatus TEXT NOT NULL DEFAULT 'pending'
-        CHECK (syncStatus IN ('pending', 'synced')),
+        CHECK (syncStatus IN ('pending', 'synced', 'rejected')),
       synchronizedAt TEXT,
+      syncMessage TEXT,
 
       FOREIGN KEY (userUuid) REFERENCES users(uuid),
 
@@ -39,8 +40,9 @@ class Migration {
       updatedAt TEXT NOT NULL,
       deletedAt TEXT,
       syncStatus TEXT NOT NULL DEFAULT 'pending'
-        CHECK (syncStatus IN ('pending', 'synced')),
+        CHECK (syncStatus IN ('pending', 'synced', 'rejected')),
       synchronizedAt TEXT,
+      syncMessage TEXT,
 
       FOREIGN KEY (userUuid)
         REFERENCES users(uuid),
@@ -60,8 +62,9 @@ class Migration {
       updatedAt TEXT NOT NULL,
       deletedAt TEXT,
       syncStatus TEXT NOT NULL DEFAULT 'pending'
-        CHECK (syncStatus IN ('pending', 'synced')),
+        CHECK (syncStatus IN ('pending', 'synced', 'rejected')),
       synchronizedAt TEXT,
+      syncMessage TEXT,
 
       FOREIGN KEY (userUuid) REFERENCES users(uuid),
 
@@ -81,15 +84,16 @@ class Migration {
       updatedAt TEXT NOT NULL,
       deletedAt TEXT,
       syncStatus TEXT NOT NULL DEFAULT 'pending'
-        CHECK (syncStatus IN ('pending', 'synced')),
+        CHECK (syncStatus IN ('pending', 'synced', 'rejected')),
       synchronizedAt TEXT,
+      syncMessage TEXT,
 
       FOREIGN KEY (userUuid)
         REFERENCES users(uuid),
 
       FOREIGN KEY (productUuid, userUuid)
         REFERENCES products(uuid, userUuid)
-        )
+    )
     ''',
     syncCursors
   ];
@@ -142,12 +146,12 @@ class Migration {
   ];
 
   static const String syncCursors = '''
-  CREATE TABLE sync_cursors (
-    userUuid TEXT PRIMARY KEY NOT NULL,
-    cursor TEXT,
+    CREATE TABLE sync_cursors (
+      userUuid TEXT PRIMARY KEY NOT NULL,
+      cursor TEXT,
 
-    FOREIGN KEY (userUuid)
-      REFERENCES users(uuid)
-  )
-''';
+      FOREIGN KEY (userUuid)
+        REFERENCES users(uuid)
+    )
+  ''';
 }

@@ -13,19 +13,20 @@ class Product {
 
   final SyncStatus syncStatus;
   final DateTime? synchronizedAt;
+  final String? syncMessage;
 
-  const Product({
-    required this.uuid,
-    required this.name,
-    this.description,
-    required this.unit,
-    required this.userUuid,
-    required this.createdAt,
-    required this.updatedAt,
-    this.deletedAt,
-    this.syncStatus = SyncStatus.pending,
-    this.synchronizedAt,
-  });
+  const Product(
+      {required this.uuid,
+      required this.name,
+      this.description,
+      required this.unit,
+      required this.userUuid,
+      required this.createdAt,
+      required this.updatedAt,
+      this.deletedAt,
+      this.syncStatus = SyncStatus.pending,
+      this.synchronizedAt,
+      this.syncMessage});
 
   bool get isDeleted => deletedAt != null;
 

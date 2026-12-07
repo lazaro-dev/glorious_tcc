@@ -1,3 +1,4 @@
+import 'package:glorious_tcc/core/navigation/main_navigation_controller.dart';
 import 'package:glorious_tcc/features/inventory/controllers/product_controller.dart';
 import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:glorious_tcc/features/inventory/pages/product_form_page.dart';
@@ -20,8 +21,48 @@ class ProductPage extends StatelessWidget {
   }
 }
 
-class ProductPageContent extends StatelessWidget {
+class ProductPageContent extends StatefulWidget {
   const ProductPageContent({super.key});
+
+  @override
+  State<ProductPageContent> createState() => _ProductPageContentState();
+}
+
+class _ProductPageContentState extends State<ProductPageContent> {
+  MainNavigationController? _navigationController;
+  int? _previousIndex;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final navigationController = context.read<MainNavigationController>();
+
+    if (_navigationController != navigationController) {
+      _navigationController?.removeListener(_onNavigationChanged);
+
+      _navigationController = navigationController;
+      _previousIndex = navigationController.selectedIndex;
+
+      navigationController.addListener(_onNavigationChanged);
+    }
+  }
+
+  void _onNavigationChanged() {
+    final currentIndex = _navigationController!.selectedIndex;
+
+    if (_previousIndex != 2 && currentIndex == 2) {
+      context.read<ProductController>().loadProducts();
+    }
+
+    _previousIndex = currentIndex;
+  }
+
+  @override
+  void dispose() {
+    _navigationController?.removeListener(_onNavigationChanged);
+    super.dispose();
+  }
 
   Future<void> _confirmDelete(
     BuildContext context,
@@ -98,6 +139,7 @@ class ProductPageContent extends StatelessWidget {
     return Scaffold(
       body: _buildContent(context, controller),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _openProductForm(context),
         child: const Icon(Icons.add),
       ),

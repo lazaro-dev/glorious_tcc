@@ -2,18 +2,18 @@ class SyncResult {
   final String entity;
   final String uuid;
   final String status;
-  final DateTime? updatedAt;
   final DateTime? synchronizedAt;
-  final Map<String, dynamic>? serverVersion;
+  final Map<String, dynamic>? serverData;
+  final String? reason;
   final String? message;
 
   const SyncResult({
     required this.entity,
     required this.uuid,
     required this.status,
-    this.updatedAt,
     this.synchronizedAt,
-    this.serverVersion,
+    this.serverData,
+    this.reason,
     this.message,
   });
 
@@ -23,20 +23,20 @@ class SyncResult {
 
   bool get isRejected => status == 'rejected';
 
+  bool get shouldRetry => reason == 'insufficient_stock';
+
   factory SyncResult.fromJson(Map<String, dynamic> json) {
     return SyncResult(
       entity: json['entity'] as String,
       uuid: json['uuid'] as String,
       status: json['status'] as String,
-      updatedAt: json['updatedAt'] != null
-          ? DateTime.parse(json['updatedAt'] as String)
-          : null,
       synchronizedAt: json['synchronizedAt'] != null
           ? DateTime.parse(json['synchronizedAt'] as String)
           : null,
-      serverVersion: json['serverVersion'] != null
-          ? Map<String, dynamic>.from(json['serverVersion'] as Map)
+      serverData: json['serverData'] != null
+          ? Map<String, dynamic>.from(json['serverData'] as Map)
           : null,
+      reason: json['reason'] as String?,
       message: json['message'] as String?,
     );
   }

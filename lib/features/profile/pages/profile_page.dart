@@ -32,7 +32,7 @@ class ProfilePage extends StatelessWidget {
         const SizedBox(height: 16),
 
         Text(
-          user.name,
+          user.name ?? '-',
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleLarge,
         ),
@@ -42,7 +42,7 @@ class ProfilePage extends StatelessWidget {
         _ProfileInfoTile(
           icon: Icons.person_outline,
           title: 'Nome',
-          value: user.name,
+          value: user.name ?? '-',
         ),
 
         _ProfileInfoTile(

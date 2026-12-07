@@ -1,7 +1,7 @@
 
 class User {
   final String uuid;
-  final String name;
+  final String? name;
   final String email;
   final DateTime createdAt;
 

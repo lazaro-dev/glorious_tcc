@@ -1,13 +1,12 @@
 import 'package:glorious_tcc/core/navigation/main_navigation_controller.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
+import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 import 'package:glorious_tcc/features/auth/controllers/auth_controller.dart';
 import 'package:glorious_tcc/features/financial/pages/financial_page.dart';
 import 'package:glorious_tcc/features/inventory/pages/product_page.dart';
 import 'package:glorious_tcc/features/dashboard/controllers/dashboard_controller.dart';
 import 'package:glorious_tcc/features/financial/services/financial_transaction_service.dart';
 import 'package:glorious_tcc/features/inventory/services/product_service.dart';
-import 'package:glorious_tcc/core/enums/transaction_type.dart';
-import 'package:glorious_tcc/core/navigation/main_navigation_controller.dart';
 import 'package:glorious_tcc/features/profile/pages/profile_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -63,6 +62,7 @@ class HomePageContent extends StatelessWidget {
             create: (context) => DashboardController(
               financialService: context.read<FinancialTransactionService>(),
               productService: context.read<ProductService>(),
+              syncService: context.read<SyncService>(),
             )..loadDashboard(),
             child: _HomeContent(
               userName: sessionService.currentUser?.name ?? 'usuário',
@@ -105,7 +105,7 @@ class HomePageContent extends StatelessWidget {
   }
 }
 
-class _HomeContent extends StatelessWidget {
+class _HomeContent extends StatefulWidget {
   final String userName;
   final bool isOnline;
 
@@ -113,6 +113,46 @@ class _HomeContent extends StatelessWidget {
     required this.userName,
     required this.isOnline,
   });
+
+  @override
+  State<_HomeContent> createState() => _HomeContentState();
+}
+
+class _HomeContentState extends State<_HomeContent> {
+  MainNavigationController? _navigationController;
+  int? _previousIndex;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final navigationController = context.read<MainNavigationController>();
+
+    if (_navigationController != navigationController) {
+      _navigationController?.removeListener(_onNavigationChanged);
+
+      _navigationController = navigationController;
+      _previousIndex = navigationController.selectedIndex;
+
+      navigationController.addListener(_onNavigationChanged);
+    }
+  }
+
+  void _onNavigationChanged() {
+    final currentIndex = _navigationController!.selectedIndex;
+
+    if (_previousIndex != 0 && currentIndex == 0) {
+      context.read<DashboardController>().loadDashboard();
+    }
+
+    _previousIndex = currentIndex;
+  }
+
+  @override
+  void dispose() {
+    _navigationController?.removeListener(_onNavigationChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +191,7 @@ class _HomeContent extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           Text(
-            'Olá, $userName!',
+            'Olá, ${widget.userName}!',
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           const SizedBox(height: 4),
@@ -160,11 +200,48 @@ class _HomeContent extends StatelessWidget {
           Row(
             children: [
               Icon(
-                isOnline ? Icons.cloud_done : Icons.cloud_off,
+                widget.isOnline ? Icons.cloud_done : Icons.cloud_off,
                 size: 18,
               ),
               const SizedBox(width: 8),
-              Text(isOnline ? 'Conectado' : 'Modo offline'),
+              Text(widget.isOnline ? 'Conectado' : 'Modo offline'),
+              const Spacer(),
+              FilledButton(
+                onPressed: !widget.isOnline || controller.isSyncing
+                    ? null
+                    : () async {
+                        final success = await controller.synchronize();
+
+                        if (!context.mounted) return;
+
+                        final message = success
+                            ? 'Sincronização concluída com sucesso!'
+                            : controller.syncErrorMessage ??
+                                'Não foi possível sincronizar os dados.';
+
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(message),
+                          ),
+                        );
+                      },
+                child: controller.isSyncing
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.sync, size: 18),
+                          SizedBox(width: 8),
+                          Text('Sincronizar'),
+                        ],
+                      ),
+              ),
             ],
           ),
           const SizedBox(height: 24),

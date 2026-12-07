@@ -35,6 +35,13 @@ abstract class FinancialTransactionRepository {
     required DateTime synchronizedAt,
   });
 
+  Future<void> markAsRejected({
+    required String uuid,
+    required String userUuid,
+    required DateTime expectedUpdatedAt,
+    required String? message,
+  });
+
   Future<void> upsertFromRemote(
     FinancialTransaction transaction,
   );

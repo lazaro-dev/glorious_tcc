@@ -37,6 +37,7 @@ class ProductRepositoryImpl implements ProductRepository {
             : _dateToString(product.deletedAt!),
         'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [
@@ -78,8 +79,9 @@ class ProductRepositoryImpl implements ProductRepository {
       {
         'deletedAt': _dateToString(deletedAt),
         'updatedAt': _dateToString(deletedAt),
-        'syncStatus': 'pending',
+        'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [uuid, userUuid],
@@ -98,8 +100,34 @@ class ProductRepositoryImpl implements ProductRepository {
     await db.update(
       'products',
       {
-        'syncStatus': 'synced',
+        'syncStatus': SyncStatus.synced.name,
         'synchronizedAt': _dateToString(synchronizedAt),
+        'syncMessage': null,
+      },
+      where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
+      whereArgs: [
+        uuid,
+        userUuid,
+        _dateToString(expectedUpdatedAt),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markAsRejected({
+    required String uuid,
+    required String userUuid,
+    required DateTime expectedUpdatedAt,
+    required String? message,
+  }) async {
+    final db = await _database.database;
+
+    await db.update(
+      'products',
+      {
+        'syncStatus': SyncStatus.rejected.name,
+        'synchronizedAt': null,
+        'syncMessage': message,
       },
       where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
       whereArgs: [
@@ -140,10 +168,11 @@ class ProductRepositoryImpl implements ProductRepository {
 
     final result = await db.query(
       'products',
-      where: 'userUuid = ? AND syncStatus = ?',
+      where: 'userUuid = ? AND syncStatus IN (?, ?)',
       whereArgs: [
         userUuid,
         SyncStatus.pending.name,
+        SyncStatus.rejected.name,
       ],
       orderBy: 'createdAt ASC',
     );
@@ -159,7 +188,7 @@ class ProductRepositoryImpl implements ProductRepository {
     await db.transaction((txn) async {
       final existing = await txn.query(
         'products',
-        columns: ['userUuid'],
+        columns: ['userUuid', 'syncStatus'],
         where: 'uuid = ?',
         whereArgs: [product.uuid],
         limit: 1,
@@ -172,10 +201,16 @@ class ProductRepositoryImpl implements ProductRepository {
         );
       }
 
+      if (existing.isNotEmpty &&
+          existing.first['syncStatus'] == SyncStatus.pending.name) {
+        return;
+      }
+
       final data = _toMap(product);
 
       data['syncStatus'] = SyncStatus.synced.name;
       data['synchronizedAt'] = _dateToString(DateTime.now());
+      data['syncMessage'] = null;
 
       if (existing.isEmpty) {
         await txn.insert('products', data);
@@ -210,6 +245,7 @@ class ProductRepositoryImpl implements ProductRepository {
       'synchronizedAt': product.synchronizedAt == null
           ? null
           : _dateToString(product.synchronizedAt!),
+      'syncMessage': product.syncMessage,
     };
   }
 
@@ -231,6 +267,7 @@ class ProductRepositoryImpl implements ProductRepository {
       synchronizedAt: map['synchronizedAt'] == null
           ? null
           : DateTime.parse(map['synchronizedAt'] as String),
+      syncMessage: map['syncMessage'] as String?,
     );
   }
 

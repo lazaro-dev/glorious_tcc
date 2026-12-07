@@ -1,12 +1,12 @@
-
+import 'package:glorious_tcc/core/enums/transaction_type.dart';
+import 'package:glorious_tcc/core/navigation/main_navigation_controller.dart';
+import 'package:glorious_tcc/features/categories/pages/category_page.dart';
+import 'package:glorious_tcc/features/financial/controllers/financial_controller.dart';
+import 'package:glorious_tcc/features/financial/entities/financial_transaction.dart';
+import 'package:glorious_tcc/features/financial/services/financial_transaction_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import '../../../core/enums/transaction_type.dart';
-import '../../categories/pages/category_page.dart';
-import '../controllers/financial_controller.dart';
-import '../entities/financial_transaction.dart';
-import '../services/financial_transaction_service.dart';
 import 'financial_form_page.dart';
 
 class FinancialPage extends StatelessWidget {
@@ -23,8 +23,48 @@ class FinancialPage extends StatelessWidget {
   }
 }
 
-class FinancialPageContent extends StatelessWidget {
+class FinancialPageContent extends StatefulWidget {
   const FinancialPageContent({super.key});
+
+  @override
+  State<FinancialPageContent> createState() => _FinancialPageContentState();
+}
+
+class _FinancialPageContentState extends State<FinancialPageContent> {
+  MainNavigationController? _navigationController;
+  int? _previousIndex;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final navigationController = context.read<MainNavigationController>();
+
+    if (_navigationController != navigationController) {
+      _navigationController?.removeListener(_onNavigationChanged);
+
+      _navigationController = navigationController;
+      _previousIndex = navigationController.selectedIndex;
+
+      navigationController.addListener(_onNavigationChanged);
+    }
+  }
+
+  void _onNavigationChanged() {
+    final currentIndex = _navigationController!.selectedIndex;
+
+    if (_previousIndex != 1 && currentIndex == 1) {
+      context.read<FinancialController>().loadTransactions();
+    }
+
+    _previousIndex = currentIndex;
+  }
+
+  @override
+  void dispose() {
+    _navigationController?.removeListener(_onNavigationChanged);
+    super.dispose();
+  }
 
   Future<void> _openCategories(BuildContext context) async {
     await Navigator.push(
@@ -151,6 +191,7 @@ class FinancialPageContent extends StatelessWidget {
         ],
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _openTransactionForm(context),
         child: const Icon(Icons.add),
       ),
@@ -302,9 +343,8 @@ class _FilterButton extends StatelessWidget {
       child: OutlinedButton(
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
-          backgroundColor: selected
-              ? Theme.of(context).colorScheme.primaryContainer
-              : null,
+          backgroundColor:
+              selected ? Theme.of(context).colorScheme.primaryContainer : null,
         ),
         child: Text(label),
       ),

@@ -102,23 +102,32 @@ class AuthService {
   }
 
   Future<bool> restoreSession() async {
-
     final userUuid = await _lastUserStorage.read();
 
     if (userUuid == null || userUuid.isEmpty) {
       return false;
     }
 
-
     final user = await _userRepository.findByUuid(userUuid);
-
 
     if (user == null) {
       await _lastUserStorage.delete();
+      await _tokenStorage.delete();
       return false;
     }
 
-    _sessionService.startOfflineSession(user);
+    final accessToken = await _tokenStorage.read();
+
+    if (accessToken != null && accessToken.isNotEmpty) {
+      _sessionService.startOnlineSession(
+        AuthSession(
+          user: user,
+          accessToken: accessToken,
+        ),
+      );
+    } else {
+      _sessionService.startOfflineSession(user);
+    }
 
     return true;
   }

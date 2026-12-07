@@ -82,7 +82,7 @@ class AuthRepositoryImpl implements AuthRepository {
       );
     }
 
-    final token = data['accessToken'];
+    final token = data['token'];
 
     if (token is! String || token.isEmpty) {
       throw const AuthServerException(
@@ -92,7 +92,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
     final user = User(
       uuid: userData['uuid'] as String,
-      name: userData['name'] as String,
+      name: userData['name'] as String?,
       email: userData['email'] as String,
       createdAt: DateTime.parse(
         userData['createdAt'] as String,
@@ -126,6 +126,19 @@ class AuthRepositoryImpl implements AuthRepository {
 
     switch (error.response?.statusCode) {
       case 400:
+        final message = error.response?.data is Map
+            ? error.response?.data['message']?.toString()
+            : null;
+
+        if (message?.contains('Já existe um usuário cadastrado') == true) {
+          return const EmailAlreadyExistsException(
+            'Este e-mail já está cadastrado.',
+          );
+        }
+
+        return const AuthExceptionApp(
+          'Os dados enviados são inválidos.',
+        );
       case 422:
         return const AuthExceptionApp(
           'Os dados enviados são inválidos.',

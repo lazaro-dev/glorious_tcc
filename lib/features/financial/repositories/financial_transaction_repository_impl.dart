@@ -41,6 +41,7 @@ class FinancialTransactionRepositoryImpl
             : _dateToString(transaction.deletedAt!),
         'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [
@@ -82,8 +83,9 @@ class FinancialTransactionRepositoryImpl
       {
         'deletedAt': _dateToString(deletedAt),
         'updatedAt': _dateToString(deletedAt),
-        'syncStatus': 'pending',
+        'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [uuid, userUuid],
@@ -102,8 +104,34 @@ class FinancialTransactionRepositoryImpl
     await db.update(
       'transactions',
       {
-        'syncStatus': 'synced',
+        'syncStatus': SyncStatus.synced.name,
         'synchronizedAt': _dateToString(synchronizedAt),
+        'syncMessage': null,
+      },
+      where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
+      whereArgs: [
+        uuid,
+        userUuid,
+        _dateToString(expectedUpdatedAt),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markAsRejected({
+    required String uuid,
+    required String userUuid,
+    required DateTime expectedUpdatedAt,
+    required String? message,
+  }) async {
+    final db = await _database.database;
+
+    await db.update(
+      'transactions',
+      {
+        'syncStatus': SyncStatus.rejected.name,
+        'synchronizedAt': null,
+        'syncMessage': message,
       },
       where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
       whereArgs: [
@@ -170,10 +198,11 @@ class FinancialTransactionRepositoryImpl
 
     final result = await db.query(
       'transactions',
-      where: 'userUuid = ? AND syncStatus = ?',
+      where: 'userUuid = ? AND syncStatus IN (?, ?)',
       whereArgs: [
         userUuid,
         SyncStatus.pending.name,
+        SyncStatus.rejected.name,
       ],
       orderBy: 'createdAt ASC',
     );
@@ -191,7 +220,7 @@ class FinancialTransactionRepositoryImpl
     await db.transaction((txn) async {
       final existing = await txn.query(
         'transactions',
-        columns: ['userUuid'],
+        columns: ['userUuid', 'syncStatus'],
         where: 'uuid = ?',
         whereArgs: [transaction.uuid],
         limit: 1,
@@ -204,10 +233,16 @@ class FinancialTransactionRepositoryImpl
         );
       }
 
+      if (existing.isNotEmpty &&
+          existing.first['syncStatus'] == SyncStatus.pending.name) {
+        return;
+      }
+
       final data = _toMap(transaction);
 
       data['syncStatus'] = SyncStatus.synced.name;
       data['synchronizedAt'] = _dateToString(DateTime.now());
+      data['syncMessage'] = null;
 
       if (existing.isEmpty) {
         await txn.insert('transactions', data);
@@ -247,6 +282,7 @@ class FinancialTransactionRepositoryImpl
       'synchronizedAt': transaction.synchronizedAt == null
           ? null
           : _dateToString(transaction.synchronizedAt!),
+      'syncMessage': transaction.syncMessage,
     };
   }
 
@@ -272,6 +308,7 @@ class FinancialTransactionRepositoryImpl
       synchronizedAt: map['synchronizedAt'] == null
           ? null
           : DateTime.parse(map['synchronizedAt'] as String),
+      syncMessage: map['syncMessage'] as String?,
     );
   }
 

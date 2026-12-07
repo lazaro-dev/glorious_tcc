@@ -37,6 +37,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
             : _dateToString(category.deletedAt!),
         'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [category.uuid, category.userUuid],
@@ -56,8 +57,9 @@ class CategoryRepositoryImpl implements CategoryRepository {
       {
         'deletedAt': _dateToString(deletedAt),
         'updatedAt': _dateToString(deletedAt),
-        'syncStatus': 'pending',
+        'syncStatus': SyncStatus.pending.name,
         'synchronizedAt': null,
+        'syncMessage': null,
       },
       where: 'uuid = ? AND userUuid = ?',
       whereArgs: [uuid, userUuid],
@@ -119,8 +121,12 @@ class CategoryRepositoryImpl implements CategoryRepository {
 
     final result = await db.query(
       'transaction_categories',
-      where: 'userUuid = ? AND syncStatus = ?',
-      whereArgs: [userUuid, SyncStatus.pending.name],
+      where: 'userUuid = ? AND syncStatus IN (?, ?)',
+      whereArgs: [
+        userUuid,
+        SyncStatus.pending.name,
+        SyncStatus.rejected.name,
+      ],
       orderBy: 'createdAt ASC',
     );
 
@@ -141,8 +147,34 @@ class CategoryRepositoryImpl implements CategoryRepository {
     await db.update(
       'transaction_categories',
       {
-        'syncStatus': 'synced',
+        'syncStatus': SyncStatus.synced.name,
         'synchronizedAt': _dateToString(synchronizedAt),
+        'syncMessage': null,
+      },
+      where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
+      whereArgs: [
+        uuid,
+        userUuid,
+        _dateToString(expectedUpdatedAt),
+      ],
+    );
+  }
+
+  @override
+  Future<void> markAsRejected({
+    required String uuid,
+    required String userUuid,
+    required DateTime expectedUpdatedAt,
+    required String? message,
+  }) async {
+    final db = await _database.database;
+
+    await db.update(
+      'transaction_categories',
+      {
+        'syncStatus': SyncStatus.rejected.name,
+        'synchronizedAt': null,
+        'syncMessage': message,
       },
       where: 'uuid = ? AND userUuid = ? AND updatedAt = ?',
       whereArgs: [
@@ -160,7 +192,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
     await db.transaction((txn) async {
       final existing = await txn.query(
         'transaction_categories',
-        columns: ['userUuid'],
+        columns: ['userUuid', 'syncStatus'],
         where: 'uuid = ?',
         whereArgs: [category.uuid],
         limit: 1,
@@ -173,20 +205,26 @@ class CategoryRepositoryImpl implements CategoryRepository {
         );
       }
 
+      // Não sobrescreve alterações locais ainda não sincronizadas.
+      if (existing.isNotEmpty &&
+          existing.first['syncStatus'] == SyncStatus.pending.name) {
+        return;
+      }
+
       final data = _toMap(category);
 
       data['syncStatus'] = SyncStatus.synced.name;
       data['synchronizedAt'] = _dateToString(DateTime.now());
+      data['syncMessage'] = null;
 
       if (existing.isEmpty) {
-        await txn.insert(
-          'transaction_categories',
-          data,
-        );
+        await txn.insert('transaction_categories', data);
       } else {
+        data.remove('uuid');
+
         await txn.update(
           'transaction_categories',
-          data..remove('uuid'),
+          data,
           where: 'uuid = ? AND userUuid = ?',
           whereArgs: [category.uuid, category.userUuid],
         );
@@ -209,6 +247,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
       'synchronizedAt': category.synchronizedAt == null
           ? null
           : _dateToString(category.synchronizedAt!),
+      'syncMessage': category.syncMessage,
     };
   }
 
@@ -231,6 +270,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
       synchronizedAt: map['synchronizedAt'] == null
           ? null
           : DateTime.parse(map['synchronizedAt'] as String),
+      syncMessage: map['syncMessage'] as String?,
     );
   }
 

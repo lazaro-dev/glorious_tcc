@@ -16,7 +16,7 @@ class SyncRepositoryImpl implements SyncRepository {
   })  : _apiClient = apiClient,
         _tokenStorage = tokenStorage;
 
-  static const String _endpoint = '/api/v1/sync';
+  static const String _endpoint = '/sync';
 
   @override
   Future<SyncResponse> push({

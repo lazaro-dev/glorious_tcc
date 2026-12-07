@@ -16,21 +16,22 @@ class StockMovement {
 
   final SyncStatus syncStatus;
   final DateTime? synchronizedAt;
+  final String? syncMessage;
 
-  const StockMovement({
-    required this.uuid,
-    required this.productUuid,
-    required this.type,
-    required this.quantity,
-    this.description,
-    required this.date,
-    required this.userUuid,
-    required this.createdAt,
-    required this.updatedAt,
-    this.deletedAt,
-    this.syncStatus = SyncStatus.pending,
-    this.synchronizedAt,
-  });
+  const StockMovement(
+      {required this.uuid,
+      required this.productUuid,
+      required this.type,
+      required this.quantity,
+      this.description,
+      required this.date,
+      required this.userUuid,
+      required this.createdAt,
+      required this.updatedAt,
+      this.deletedAt,
+      this.syncStatus = SyncStatus.pending,
+      this.synchronizedAt,
+      this.syncMessage});
 
   bool get isDeleted => deletedAt != null;
 

@@ -3,22 +3,33 @@ import 'package:glorious_tcc/core/enums/transaction_type.dart';
 import 'package:glorious_tcc/features/financial/entities/financial_transaction.dart';
 import 'package:glorious_tcc/features/financial/services/financial_transaction_service.dart';
 import 'package:glorious_tcc/features/inventory/services/product_service.dart';
+import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 
 class DashboardController extends ChangeNotifier {
   final FinancialTransactionService _financialService;
   final ProductService _productService;
+  final SyncService _syncService;
 
   DashboardController({
     required FinancialTransactionService financialService,
     required ProductService productService,
+    required SyncService syncService,
   })  : _financialService = financialService,
-        _productService = productService;
+        _productService = productService,
+        _syncService = syncService;
 
   List<FinancialTransaction> _transactions = [];
   int _productCount = 0;
 
   bool _isLoading = false;
   String? _errorMessage;
+
+  bool _isSyncing = false;
+  String? _syncErrorMessage;
+
+  bool get isSyncing => _isSyncing;
+
+  String? get syncErrorMessage => _syncErrorMessage;
 
   int get balance => _transactions.fold(
         0,
@@ -70,6 +81,27 @@ class DashboardController extends ChangeNotifier {
       _errorMessage = error.toString();
     } finally {
       _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> synchronize() async {
+    if (_isSyncing) return false;
+
+    _isSyncing = true;
+    _syncErrorMessage = null;
+    notifyListeners();
+
+    try {
+      await _syncService.synchronize();
+      await loadDashboard();
+
+      return true;
+    } catch (error) {
+      _syncErrorMessage = error.toString();
+      return false;
+    } finally {
+      _isSyncing = false;
       notifyListeners();
     }
   }

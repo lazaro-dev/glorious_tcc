@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
+import 'package:glorious_tcc/core/enums/sync_status.dart';
 import 'package:glorious_tcc/features/inventory/controllers/stock_movement_controller.dart';
 import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:glorious_tcc/features/inventory/entities/stock_movement.dart';
@@ -174,6 +175,7 @@ class _StockMovementPageContentState extends State<_StockMovementPageContent> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: null,
         onPressed: () => _openMovementForm(),
         icon: const Icon(Icons.add),
         label: const Text('Movimentar'),
@@ -327,6 +329,8 @@ class _MovementTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isEntry = movement.type == StockMovementType.entry;
+    final isRejected = movement.syncStatus == SyncStatus.rejected;
+    final isPending = movement.syncStatus == SyncStatus.pending;
 
     return ListTile(
       leading: CircleAvatar(
@@ -337,20 +341,76 @@ class _MovementTile extends StatelessWidget {
       title: Text(
         isEntry ? 'Entrada' : 'Saída',
       ),
-      subtitle: Text(
-        [
-          if (movement.description != null) movement.description!,
-          formatDate(movement.date),
-        ].join(' • '),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (movement.description?.isNotEmpty == true)
+            Text(movement.description!),
+          Text(formatDate(movement.date)),
+          if (isRejected) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                const Icon(
+                  Icons.error_outline,
+                  color: Colors.red,
+                  size: 16,
+                ),
+                const SizedBox(width: 4),
+                const Expanded(
+                  child: Text(
+                    'Não sincronizada',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            if (movement.syncMessage?.isNotEmpty == true)
+              Text(
+                movement.syncMessage!,
+                style: const TextStyle(
+                  color: Colors.red,
+                ),
+              ),
+          ] else if (isPending) ...[
+            const SizedBox(height: 4),
+            const Row(
+              children: [
+                Icon(
+                  Icons.cloud_upload_outlined,
+                  size: 16,
+                ),
+                SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    'Aguardando sincronização',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
+      isThreeLine: isRejected || isPending,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '${isEntry ? '+' : '-'}${formatQuantity(movement.quantity)} $unit',
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              color: isEntry ? Colors.green : Colors.red,
+          Flexible(
+            child: Text(
+              '${isEntry ? '+' : '-'}${formatQuantity(movement.quantity)} $unit',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                color: isEntry ? Colors.green : Colors.red,
+              ),
             ),
           ),
           PopupMenuButton<String>(

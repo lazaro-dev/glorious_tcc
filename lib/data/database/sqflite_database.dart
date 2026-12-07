@@ -15,7 +15,7 @@ class SqfliteDatabase {
   static Database? _database;
 
   final String _databaseName = 'financial.db';
-  final int _version = 3;
+  final int _version = 4;
 
 
   Future<Database> get database async {
