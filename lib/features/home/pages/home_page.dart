@@ -1,4 +1,5 @@
 import 'package:glorious_tcc/core/navigation/main_navigation_controller.dart';
+import 'package:glorious_tcc/core/services/connectivity_service.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 import 'package:glorious_tcc/features/auth/controllers/auth_controller.dart';
@@ -157,6 +158,11 @@ class _HomeContentState extends State<_HomeContent> {
   @override
   Widget build(BuildContext context) {
     final controller = context.watch<DashboardController>();
+    final isServerReachable =
+        context.watch<ConnectivityService>().isServerReachable;
+
+    // A sincronização exige login online (token) e servidor acessível.
+    final canSynchronize = widget.isOnline && isServerReachable == true;
 
     if (controller.isLoading) {
       return const Center(
@@ -199,15 +205,56 @@ class _HomeContentState extends State<_HomeContent> {
           const SizedBox(height: 16),
           Row(
             children: [
-              Icon(
-                widget.isOnline ? Icons.cloud_done : Icons.cloud_off,
-                size: 18,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          switch (isServerReachable) {
+                            true => Icons.wifi,
+                            false => Icons.wifi_off,
+                            null => Icons.wifi_find,
+                          },
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            switch (isServerReachable) {
+                              true => 'Conectado ao servidor',
+                              false => 'Sem conexão',
+                              null => 'Verificando conexão...',
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(
+                          widget.isOnline ? Icons.verified_user : Icons.lock,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            widget.isOnline
+                                ? 'Login online'
+                                : 'Login offline (credencial local)',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(width: 8),
-              Text(widget.isOnline ? 'Conectado' : 'Modo offline'),
-              const Spacer(),
               FilledButton(
-                onPressed: !widget.isOnline || controller.isSyncing
+                onPressed: !canSynchronize || controller.isSyncing
                     ? null
                     : () async {
                         final success = await controller.synchronize();
@@ -244,6 +291,14 @@ class _HomeContentState extends State<_HomeContent> {
               ),
             ],
           ),
+          if (!widget.isOnline && isServerReachable == true) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Sessão iniciada sem conexão. Para sincronizar, saia e entre '
+              'novamente com a conexão disponível.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
           const SizedBox(height: 24),
           _DashboardCard(
             title: 'Saldo geral',

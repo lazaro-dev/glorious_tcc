@@ -1,3 +1,4 @@
+import 'package:glorious_tcc/core/services/connectivity_service.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +10,8 @@ class ProfilePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final sessionService = context.watch<SessionService>();
     final user = sessionService.currentUser;
+    final isServerReachable =
+        context.watch<ConnectivityService>().isServerReachable;
 
     if (user == null) {
       return const Center(
@@ -59,12 +62,26 @@ class ProfilePage extends StatelessWidget {
 
         _ProfileInfoTile(
           icon: sessionService.isOnline
-              ? Icons.cloud_done_outlined
-              : Icons.cloud_off_outlined,
-          title: 'Conexão',
+              ? Icons.verified_user_outlined
+              : Icons.lock_outline,
+          title: 'Autenticação',
           value: sessionService.isOnline
-              ? 'Online'
-              : 'Modo offline',
+              ? 'Online (servidor)'
+              : 'Offline (credencial local)',
+        ),
+
+        _ProfileInfoTile(
+          icon: switch (isServerReachable) {
+            true => Icons.wifi,
+            false => Icons.wifi_off,
+            null => Icons.wifi_find,
+          },
+          title: 'Conexão com o servidor',
+          value: switch (isServerReachable) {
+            true => 'Disponível',
+            false => 'Indisponível',
+            null => 'Verificando...',
+          },
         ),
       ],
     );

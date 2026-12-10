@@ -1,6 +1,7 @@
 import 'package:glorious_tcc/core/config/app_config.dart';
 import 'package:glorious_tcc/core/network/api_client.dart';
 import 'package:glorious_tcc/core/services/app_startup_service.dart';
+import 'package:glorious_tcc/core/services/connectivity_service.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:glorious_tcc/core/sync/repositories/sync_repository.dart';
 import 'package:glorious_tcc/core/sync/repositories/sync_repository_impl.dart';
@@ -52,6 +53,14 @@ class AppDependencies {
           create: (_) => ApiClient(
             baseUrl: AppConfig.apiBaseUrl,
           ),
+        ),
+
+        // Conectividade real com o servidor
+        ChangeNotifierProvider<ConnectivityService>(
+          create: (_) => ConnectivityService(
+            baseUrl: AppConfig.apiBaseUrl,
+          )..start(),
+          lazy: false,
         ),
 
         // Repositórios
