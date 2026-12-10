@@ -3,7 +3,6 @@ import 'package:glorious_tcc/core/enums/sync_status.dart';
 import 'package:glorious_tcc/core/enums/transaction_type.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:glorious_tcc/core/sync/entities/sync_change.dart';
-import 'package:glorious_tcc/core/sync/entities/sync_remote_change.dart';
 import 'package:glorious_tcc/core/sync/entities/sync_response.dart';
 import 'package:glorious_tcc/core/sync/repositories/sync_repository.dart';
 import 'package:glorious_tcc/core/sync/storage/sync_cursor_storage.dart';
@@ -93,7 +92,9 @@ class SyncService {
 
       for (final change in response.changes) {
         await _applyRemoteChange(
-          change: change,
+          entity: change.entity,
+          uuid: change.uuid,
+          data: change.data,
           userUuid: userUuid,
         );
       }
@@ -110,17 +111,22 @@ class SyncService {
     }
   }
 
+  /// Grava localmente uma versão vinda do servidor, seja do pull ou da
+  /// resposta de conflito do push. Com [replacingLocalUpdatedAt], substitui
+  /// a versão local pendente que perdeu o conflito, desde que ela não tenha
+  /// sido editada durante a sincronização.
   Future<void> _applyRemoteChange({
-    required SyncRemoteChange change,
+    required String entity,
+    required String uuid,
+    required Map<String, dynamic> data,
     required String userUuid,
+    DateTime? replacingLocalUpdatedAt,
   }) async {
-    final data = change.data;
-
-    switch (change.entity) {
+    switch (entity) {
       case 'category':
         await _categoryRepository.upsertFromRemote(
           Category(
-            uuid: change.uuid,
+            uuid: uuid,
             name: data['name'] as String,
             type: TransactionType.values.byName(
               data['type'] as String,
@@ -132,13 +138,14 @@ class SyncService {
             syncStatus: SyncStatus.synced,
             synchronizedAt: DateTime.now().toUtc(),
           ),
+          replacingLocalUpdatedAt: replacingLocalUpdatedAt,
         );
         break;
 
       case 'product':
         await _productRepository.upsertFromRemote(
           Product(
-            uuid: change.uuid,
+            uuid: uuid,
             name: data['name'] as String,
             description: data['description'] as String?,
             unit: data['unit'] as String,
@@ -149,13 +156,14 @@ class SyncService {
             syncStatus: SyncStatus.synced,
             synchronizedAt: DateTime.now().toUtc(),
           ),
+          replacingLocalUpdatedAt: replacingLocalUpdatedAt,
         );
         break;
 
       case 'financial_transaction':
         await _transactionRepository.upsertFromRemote(
           FinancialTransaction(
-            uuid: change.uuid,
+            uuid: uuid,
             description: data['description'] as String?,
             amount: (data['amount'] as num).toInt(),
             date: _parseDate(data['date'])!,
@@ -170,13 +178,14 @@ class SyncService {
             syncStatus: SyncStatus.synced,
             synchronizedAt: DateTime.now().toUtc(),
           ),
+          replacingLocalUpdatedAt: replacingLocalUpdatedAt,
         );
         break;
 
       case 'stock_movement':
         await _stockMovementRepository.upsertFromRemote(
           StockMovement(
-            uuid: change.uuid,
+            uuid: uuid,
             productUuid: data['productUuid'] as String,
             type: StockMovementType.values.byName(
               data['type'] as String,
@@ -191,12 +200,13 @@ class SyncService {
             syncStatus: SyncStatus.synced,
             synchronizedAt: DateTime.now().toUtc(),
           ),
+          replacingLocalUpdatedAt: replacingLocalUpdatedAt,
         );
         break;
 
       default:
         throw UnsupportedError(
-          'Entidade de sincronização desconhecida: ${change.entity}',
+          'Entidade de sincronização desconhecida: $entity',
         );
     }
   }
@@ -339,6 +349,24 @@ class SyncService {
               message: message,
             );
             break;
+        }
+
+        continue;
+      }
+
+      // Conflito: a versão do servidor prevaleceu (Last Write Wins).
+      // Ela substitui a versão local, que deixa de ficar pendente.
+      if (result.isConflict) {
+        final serverData = result.serverData;
+
+        if (serverData != null) {
+          await _applyRemoteChange(
+            entity: result.entity,
+            uuid: result.uuid,
+            data: serverData,
+            userUuid: userUuid,
+            replacingLocalUpdatedAt: change.updatedAt,
+          );
         }
 
         continue;

@@ -186,13 +186,16 @@ class CategoryRepositoryImpl implements CategoryRepository {
   }
 
   @override
-  Future<void> upsertFromRemote(Category category) async {
+  Future<void> upsertFromRemote(
+    Category category, {
+    DateTime? replacingLocalUpdatedAt,
+  }) async {
     final db = await _database.database;
 
     await db.transaction((txn) async {
       final existing = await txn.query(
         'transaction_categories',
-        columns: ['userUuid', 'syncStatus'],
+        columns: ['userUuid', 'syncStatus', 'updatedAt'],
         where: 'uuid = ?',
         whereArgs: [category.uuid],
         limit: 1,
@@ -207,7 +210,10 @@ class CategoryRepositoryImpl implements CategoryRepository {
 
       // Não sobrescreve alterações locais ainda não sincronizadas.
       if (existing.isNotEmpty &&
-          existing.first['syncStatus'] == SyncStatus.pending.name) {
+          existing.first['syncStatus'] == SyncStatus.pending.name &&
+          (replacingLocalUpdatedAt == null ||
+              existing.first['updatedAt'] !=
+                  _dateToString(replacingLocalUpdatedAt))) {
         return;
       }
 

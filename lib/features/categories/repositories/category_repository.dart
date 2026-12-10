@@ -39,5 +39,13 @@ abstract class CategoryRepository {
     required String? message,
   });
 
-  Future<void> upsertFromRemote(Category category);
+  /// Grava a versão recebida do servidor como sincronizada.
+  ///
+  /// Registros locais pendentes não são sobrescritos, exceto quando
+  /// [replacingLocalUpdatedAt] coincide com a data de alteração local
+  /// (versão que perdeu um conflito no envio e não foi editada depois).
+  Future<void> upsertFromRemote(
+    Category category, {
+    DateTime? replacingLocalUpdatedAt,
+  });
 }

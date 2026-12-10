@@ -182,13 +182,16 @@ class ProductRepositoryImpl implements ProductRepository {
   }
 
   @override
-  Future<void> upsertFromRemote(Product product) async {
+  Future<void> upsertFromRemote(
+    Product product, {
+    DateTime? replacingLocalUpdatedAt,
+  }) async {
     final db = await _database.database;
 
     await db.transaction((txn) async {
       final existing = await txn.query(
         'products',
-        columns: ['userUuid', 'syncStatus'],
+        columns: ['userUuid', 'syncStatus', 'updatedAt'],
         where: 'uuid = ?',
         whereArgs: [product.uuid],
         limit: 1,
@@ -202,7 +205,10 @@ class ProductRepositoryImpl implements ProductRepository {
       }
 
       if (existing.isNotEmpty &&
-          existing.first['syncStatus'] == SyncStatus.pending.name) {
+          existing.first['syncStatus'] == SyncStatus.pending.name &&
+          (replacingLocalUpdatedAt == null ||
+              existing.first['updatedAt'] !=
+                  _dateToString(replacingLocalUpdatedAt))) {
         return;
       }
 

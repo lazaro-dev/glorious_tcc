@@ -234,13 +234,16 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
   }
 
   @override
-  Future<void> upsertFromRemote(StockMovement movement) async {
+  Future<void> upsertFromRemote(
+    StockMovement movement, {
+    DateTime? replacingLocalUpdatedAt,
+  }) async {
     final db = await _database.database;
 
     await db.transaction((txn) async {
       final existing = await txn.query(
         'stock_movements',
-        columns: ['userUuid', 'syncStatus'],
+        columns: ['userUuid', 'syncStatus', 'updatedAt'],
         where: 'uuid = ?',
         whereArgs: [movement.uuid],
         limit: 1,
@@ -254,7 +257,10 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
       }
 
       if (existing.isNotEmpty &&
-          existing.first['syncStatus'] == SyncStatus.pending.name) {
+          existing.first['syncStatus'] == SyncStatus.pending.name &&
+          (replacingLocalUpdatedAt == null ||
+              existing.first['updatedAt'] !=
+                  _dateToString(replacingLocalUpdatedAt))) {
         return;
       }
 

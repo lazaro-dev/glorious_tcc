@@ -45,7 +45,15 @@ abstract class StockMovementRepository {
     required String? message,
   });
 
-  Future<void> upsertFromRemote(StockMovement movement);
+  /// Grava a versão recebida do servidor como sincronizada.
+  ///
+  /// Registros locais pendentes não são sobrescritos, exceto quando
+  /// [replacingLocalUpdatedAt] coincide com a data de alteração local
+  /// (versão que perdeu um conflito no envio e não foi editada depois).
+  Future<void> upsertFromRemote(
+    StockMovement movement, {
+    DateTime? replacingLocalUpdatedAt,
+  });
 
   Future<void> saveWithBalanceValidation(
     StockMovement movement,

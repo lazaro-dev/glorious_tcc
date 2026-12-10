@@ -213,14 +213,15 @@ class FinancialTransactionRepositoryImpl
 
   @override
   Future<void> upsertFromRemote(
-    FinancialTransaction transaction,
-  ) async {
+    FinancialTransaction transaction, {
+    DateTime? replacingLocalUpdatedAt,
+  }) async {
     final db = await _database.database;
 
     await db.transaction((txn) async {
       final existing = await txn.query(
         'transactions',
-        columns: ['userUuid', 'syncStatus'],
+        columns: ['userUuid', 'syncStatus', 'updatedAt'],
         where: 'uuid = ?',
         whereArgs: [transaction.uuid],
         limit: 1,
@@ -234,7 +235,10 @@ class FinancialTransactionRepositoryImpl
       }
 
       if (existing.isNotEmpty &&
-          existing.first['syncStatus'] == SyncStatus.pending.name) {
+          existing.first['syncStatus'] == SyncStatus.pending.name &&
+          (replacingLocalUpdatedAt == null ||
+              existing.first['updatedAt'] !=
+                  _dateToString(replacingLocalUpdatedAt))) {
         return;
       }
 
