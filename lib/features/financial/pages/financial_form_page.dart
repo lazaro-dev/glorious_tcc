@@ -5,6 +5,7 @@ import 'package:glorious_tcc/features/financial/controllers/financial_controller
 import 'package:glorious_tcc/features/financial/entities/financial_transaction.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class FinancialFormPage extends StatefulWidget {
   final FinancialTransaction? transaction;
@@ -120,7 +121,7 @@ class _FinancialFormPageState extends State<FinancialFormPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     } finally {
       if (mounted) {
@@ -201,7 +202,7 @@ class _FinancialFormPageState extends State<FinancialFormPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     } finally {
       if (mounted) {

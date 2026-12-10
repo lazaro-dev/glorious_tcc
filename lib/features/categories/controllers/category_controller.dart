@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import 'package:glorious_tcc/core/enums/transaction_type.dart';
 import 'package:glorious_tcc/features/categories/entities/category.dart';
 import 'package:glorious_tcc/features/categories/services/category_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class CategoryController extends ChangeNotifier {
   final CategoryService _service;
@@ -30,7 +31,7 @@ class CategoryController extends ChangeNotifier {
     try {
       _categories = await _service.findAll(type: _selectedType);
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = readableError(error);
     } finally {
       _isLoading = false;
       notifyListeners();

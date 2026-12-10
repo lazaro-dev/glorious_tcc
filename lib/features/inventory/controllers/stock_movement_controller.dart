@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
 import 'package:glorious_tcc/features/inventory/entities/stock_movement.dart';
 import 'package:glorious_tcc/features/inventory/services/stock_movement_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class StockMovementController extends ChangeNotifier {
   final StockMovementService _service;
@@ -38,7 +39,7 @@ class StockMovementController extends ChangeNotifier {
         endDate: endDate,
       );
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = readableError(error);
     } finally {
       _isLoading = false;
       notifyListeners();

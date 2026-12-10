@@ -4,6 +4,7 @@ import 'package:glorious_tcc/features/financial/entities/financial_transaction.d
 import 'package:glorious_tcc/features/financial/services/financial_transaction_service.dart';
 import 'package:glorious_tcc/features/inventory/services/product_service.dart';
 import 'package:glorious_tcc/core/sync/services/sync_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class DashboardController extends ChangeNotifier {
   final FinancialTransactionService _financialService;
@@ -78,7 +79,7 @@ class DashboardController extends ChangeNotifier {
       _transactions = results[0] as List<FinancialTransaction>;
       _productCount = (results[1] as List).length;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = readableError(error);
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -98,7 +99,7 @@ class DashboardController extends ChangeNotifier {
 
       return true;
     } catch (error) {
-      _syncErrorMessage = error.toString();
+      _syncErrorMessage = readableError(error);
       return false;
     } finally {
       _isSyncing = false;

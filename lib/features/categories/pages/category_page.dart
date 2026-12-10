@@ -4,6 +4,7 @@ import 'package:glorious_tcc/features/categories/entities/category.dart';
 import 'package:glorious_tcc/features/categories/pages/category_form_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class CategoryPage extends StatelessWidget {
   const CategoryPage({super.key});
@@ -200,7 +201,7 @@ class CategoryPageContent extends StatelessWidget {
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     }
   }

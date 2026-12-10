@@ -6,6 +6,7 @@ import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
 import 'package:glorious_tcc/features/inventory/controllers/stock_movement_controller.dart';
 import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:glorious_tcc/features/inventory/entities/stock_movement.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class StockMovementFormPage extends StatefulWidget {
   final Product product;
@@ -134,7 +135,7 @@ class _StockMovementFormPageState
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(readableError(error)),
         ),
       );
     } finally {

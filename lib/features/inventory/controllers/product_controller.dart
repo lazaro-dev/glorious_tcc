@@ -2,6 +2,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:glorious_tcc/features/inventory/services/product_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class ProductController extends ChangeNotifier {
   final ProductService _service;
@@ -29,7 +30,7 @@ class ProductController extends ChangeNotifier {
     try {
       _products = await _service.findAll();
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = readableError(error);
     } finally {
       _isLoading = false;
       notifyListeners();

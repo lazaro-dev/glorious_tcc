@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:glorious_tcc/core/enums/transaction_type.dart';
 import 'package:glorious_tcc/features/financial/entities/financial_transaction.dart';
 import 'package:glorious_tcc/features/financial/services/financial_transaction_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class FinancialController extends ChangeNotifier {
   final FinancialTransactionService _service;
@@ -36,7 +37,7 @@ class FinancialController extends ChangeNotifier {
         type: _selectedType,
       );
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = readableError(error);
     } finally {
       _isLoading = false;
       notifyListeners();

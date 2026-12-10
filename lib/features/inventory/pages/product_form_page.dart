@@ -3,6 +3,7 @@ import 'package:glorious_tcc/features/inventory/controllers/product_controller.d
 import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 
 
@@ -82,7 +83,7 @@ class _ProductFormPageState extends State<ProductFormPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(error.toString()),
+          content: Text(readableError(error)),
         ),
       );
     } finally {

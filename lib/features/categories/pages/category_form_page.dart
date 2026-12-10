@@ -4,6 +4,7 @@ import 'package:glorious_tcc/features/categories/controllers/category_controller
 import 'package:glorious_tcc/features/categories/entities/category.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class CategoryFormPage extends StatefulWidget {
   final Category? category;
@@ -72,7 +73,7 @@ class _CategoryFormPageState extends State<CategoryFormPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     } finally {
       if (mounted) {

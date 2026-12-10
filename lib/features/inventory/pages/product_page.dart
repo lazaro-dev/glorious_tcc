@@ -6,6 +6,7 @@ import 'package:glorious_tcc/features/inventory/services/product_service.dart';
 import 'stock_movement_page.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class ProductPage extends StatelessWidget {
   const ProductPage({super.key});
@@ -106,7 +107,7 @@ class _ProductPageContentState extends State<ProductPageContent> {
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     }
   }

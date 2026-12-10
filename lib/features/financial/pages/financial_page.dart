@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'financial_form_page.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class FinancialPage extends StatelessWidget {
   const FinancialPage({super.key});
@@ -132,7 +133,7 @@ class _FinancialPageContentState extends State<FinancialPageContent> {
       if (!context.mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     }
   }

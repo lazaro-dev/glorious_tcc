@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
 import 'package:glorious_tcc/core/sync/services/sync_service.dart';
 import 'package:glorious_tcc/features/auth/services/auth_service.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 enum AuthStatus {
   initial,
@@ -54,7 +55,7 @@ class AuthController extends ChangeNotifier {
           await _syncService.synchronize();
         } catch (error) {
           // A falha de sincronização não invalida o login.
-          _syncErrorMessage = error.toString();
+          _syncErrorMessage = readableError(error);
         }
       }
 
@@ -128,7 +129,7 @@ class AuthController extends ChangeNotifier {
 
   void _setError(Object error) {
     _status = AuthStatus.error;
-    _errorMessage = error.toString();
+    _errorMessage = readableError(error);
     notifyListeners();
   }
 }

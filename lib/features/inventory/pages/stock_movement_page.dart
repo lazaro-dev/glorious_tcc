@@ -8,6 +8,7 @@ import 'package:glorious_tcc/features/inventory/entities/product.dart';
 import 'package:glorious_tcc/features/inventory/entities/stock_movement.dart';
 import 'package:glorious_tcc/features/inventory/services/stock_movement_service.dart';
 import 'stock_movement_form_page.dart';
+import 'package:glorious_tcc/core/errors/error_message.dart';
 
 class StockMovementPage extends StatelessWidget {
   final Product product;
@@ -152,7 +153,7 @@ class _StockMovementPageContentState extends State<_StockMovementPageContent> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(error.toString())),
+        SnackBar(content: Text(readableError(error))),
       );
     }
   }
