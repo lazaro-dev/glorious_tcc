@@ -1,4 +1,3 @@
-
 import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
 import 'package:glorious_tcc/core/enums/sync_status.dart';
 import 'package:glorious_tcc/core/services/session_service.dart';
@@ -78,6 +77,8 @@ class StockMovementService {
       throw StateError('Movimentação de estoque não encontrada.');
     }
 
+    _ensureNotSynchronized(existing, action: 'alteradas');
+
     await _validateProduct(
       productUuid: productUuid,
       userUuid: userUuid,
@@ -114,11 +115,29 @@ class StockMovementService {
       throw StateError('Movimentação de estoque não encontrada.');
     }
 
-    await _movementRepository.softDeleteWithBalanceValidation(
+    _ensureNotSynchronized(movement, action: 'excluídas');
+
+    // Uma movimentação ainda não aceita pelo servidor é removida do
+    // dispositivo: como o servidor nunca a registrou, não há exclusão
+    // a sincronizar.
+    await _movementRepository.deleteUnsyncedWithBalanceValidation(
       uuid: uuid,
       userUuid: userUuid,
-      deletedAt: DateTime.now().toUtc(),
     );
+  }
+
+  /// Movimentações aceitas pelo servidor são imutáveis (RN10). Correções
+  /// são feitas com uma nova movimentação de ajuste.
+  void _ensureNotSynchronized(
+    StockMovement movement, {
+    required String action,
+  }) {
+    if (movement.syncStatus == SyncStatus.synced) {
+      throw StateError(
+        'Movimentações já sincronizadas não podem ser $action. '
+        'Para corrigir o saldo, registre uma movimentação de ajuste.',
+      );
+    }
   }
 
   Future<StockMovement?> findByUuid(String uuid) async {
@@ -143,9 +162,7 @@ class StockMovementService {
   }) async {
     final userUuid = _sessionService.requireCurrentUserUuid;
 
-    if (startDate != null &&
-        endDate != null &&
-        startDate.isAfter(endDate)) {
+    if (startDate != null && endDate != null && startDate.isAfter(endDate)) {
       throw ArgumentError(
         'A data inicial não pode ser posterior à data final.',
       );

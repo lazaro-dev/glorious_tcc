@@ -71,28 +71,6 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
   }
 
   @override
-  Future<void> softDelete({
-    required String uuid,
-    required String userUuid,
-    required DateTime deletedAt,
-  }) async {
-    final db = await _database.database;
-
-    await db.update(
-      'stock_movements',
-      {
-        'deletedAt': _dateToString(deletedAt),
-        'updatedAt': _dateToString(deletedAt),
-        'syncStatus': SyncStatus.pending.name,
-        'synchronizedAt': null,
-        'syncMessage': null,
-      },
-      where: 'uuid = ? AND userUuid = ?',
-      whereArgs: [uuid, userUuid],
-    );
-  }
-
-  @override
   Future<void> markAsSynced({
     required String uuid,
     required String userUuid,
@@ -312,6 +290,14 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
             'Não é possível alterar uma movimentação excluída.',
           );
         }
+
+        // Depois de aceita pelo servidor, a movimentação é imutável.
+        if (existing.syncStatus == SyncStatus.synced) {
+          throw StateError(
+            'Movimentações já sincronizadas não podem ser alteradas. '
+            'Para corrigir o saldo, registre uma movimentação de ajuste.',
+          );
+        }
       }
 
       // Se a movimentação estiver sendo transferida para outro produto,
@@ -381,10 +367,9 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
   }
 
   @override
-  Future<void> softDeleteWithBalanceValidation({
+  Future<void> deleteUnsyncedWithBalanceValidation({
     required String uuid,
     required String userUuid,
-    required DateTime deletedAt,
   }) async {
     final db = await _database.database;
 
@@ -406,7 +391,14 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
         throw StateError('Movimentação já foi excluída.');
       }
 
-      // Calcula o saldo sem considerar a movimentação que será excluída.
+      if (movement.syncStatus == SyncStatus.synced) {
+        throw StateError(
+          'Movimentações já sincronizadas não podem ser excluídas. '
+          'Para corrigir o saldo, registre uma movimentação de ajuste.',
+        );
+      }
+
+      // Calcula o saldo sem considerar a movimentação que será removida.
       final resultingBalance = await _calculateBalanceInTransaction(
         txn,
         productUuid: movement.productUuid,
@@ -421,16 +413,10 @@ class StockMovementRepositoryImpl implements StockMovementRepository {
         );
       }
 
-      final affectedRows = await txn.update(
+      final affectedRows = await txn.delete(
         'stock_movements',
-        {
-          'deletedAt': _dateToString(deletedAt),
-          'updatedAt': _dateToString(deletedAt),
-          'syncStatus': SyncStatus.pending.name,
-          'synchronizedAt': null,
-        },
-        where: 'uuid = ? AND userUuid = ?',
-        whereArgs: [uuid, userUuid],
+        where: 'uuid = ? AND userUuid = ? AND syncStatus != ?',
+        whereArgs: [uuid, userUuid, SyncStatus.synced.name],
       );
 
       if (affectedRows == 0) {

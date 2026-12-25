@@ -224,7 +224,7 @@ class _HomeContentState extends State<_HomeContent> {
                           child: Text(
                             switch (isServerReachable) {
                               true => 'Conectado ao servidor',
-                              false => 'Sem conexão',
+                              false => 'Servidor indisponível',
                               null => 'Verificando conexão...',
                             },
                           ),

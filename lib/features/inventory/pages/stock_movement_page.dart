@@ -115,7 +115,8 @@ class _StockMovementPageContentState extends State<_StockMovementPageContent> {
         return AlertDialog(
           title: const Text('Excluir movimentação'),
           content: const Text(
-            'Deseja realmente excluir esta movimentação?',
+            'Deseja realmente excluir esta movimentação? Como ela ainda '
+            'não foi aceita pelo servidor, será removida deste dispositivo.',
           ),
           actions: [
             TextButton(
@@ -332,6 +333,7 @@ class _MovementTile extends StatelessWidget {
     final isEntry = movement.type == StockMovementType.entry;
     final isRejected = movement.syncStatus == SyncStatus.rejected;
     final isPending = movement.syncStatus == SyncStatus.pending;
+    final isSynced = movement.syncStatus == SyncStatus.synced;
 
     return ListTile(
       leading: CircleAvatar(
@@ -414,37 +416,56 @@ class _MovementTile extends StatelessWidget {
               ),
             ),
           ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'edit') {
-                onEdit();
-              } else if (value == 'delete') {
-                onDelete();
-              }
-            },
-            itemBuilder: (context) => const [
-              PopupMenuItem(
-                value: 'edit',
-                child: Row(
-                  children: [
-                    Icon(Icons.edit_outlined),
-                    SizedBox(width: 8),
-                    Text('Editar'),
-                  ],
+          // Movimentações aceitas pelo servidor são imutáveis: em vez das
+          // opções de edição, o cadeado explica como corrigir o saldo.
+          if (isSynced)
+            IconButton(
+              icon: const Icon(Icons.lock_outline),
+              tooltip: 'Movimentação sincronizada',
+              onPressed: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Movimentações já sincronizadas não podem ser alteradas '
+                      'nem excluídas. Para corrigir o saldo, registre uma '
+                      'movimentação de ajuste.',
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            PopupMenuButton<String>(
+              onSelected: (value) {
+                if (value == 'edit') {
+                  onEdit();
+                } else if (value == 'delete') {
+                  onDelete();
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_outlined),
+                      SizedBox(width: 8),
+                      Text('Editar'),
+                    ],
+                  ),
                 ),
-              ),
-              PopupMenuItem(
-                value: 'delete',
-                child: Row(
-                  children: [
-                    Icon(Icons.delete_outline),
-                    SizedBox(width: 8),
-                    Text('Excluir'),
-                  ],
+                PopupMenuItem(
+                  value: 'delete',
+                  child: Row(
+                    children: [
+                      Icon(Icons.delete_outline),
+                      SizedBox(width: 8),
+                      Text('Excluir'),
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
+              ],
+            ),
         ],
       ),
     );

@@ -5,12 +5,6 @@ abstract class StockMovementRepository {
 
   Future<void> update(StockMovement movement);
 
-  Future<void> softDelete({
-    required String uuid,
-    required String userUuid,
-    required DateTime deletedAt,
-  });
-
   Future<StockMovement?> findByUuid({
     required String uuid,
     required String userUuid,
@@ -59,9 +53,14 @@ abstract class StockMovementRepository {
     StockMovement movement,
   );
 
-  Future<void> softDeleteWithBalanceValidation({
+  /// Remove do dispositivo uma movimentação que o servidor ainda não aceitou
+  /// (pendente ou rejeitada), validando o saldo local resultante.
+  ///
+  /// Como o servidor nunca registrou a movimentação, não há exclusão a
+  /// sincronizar. Movimentações já sincronizadas não podem ser removidas:
+  /// a correção é feita com uma nova movimentação de ajuste.
+  Future<void> deleteUnsyncedWithBalanceValidation({
     required String uuid,
     required String userUuid,
-    required DateTime deletedAt,
   });
 }

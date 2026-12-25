@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:glorious_tcc/core/enums/stock_movement_type.dart';
 import 'package:glorious_tcc/core/enums/sync_status.dart';
 import 'package:glorious_tcc/core/enums/transaction_type.dart';
@@ -18,6 +20,10 @@ import 'package:glorious_tcc/features/inventory/repositories/product_repository.
 import 'package:glorious_tcc/features/inventory/repositories/stock_movement_repository.dart';
 
 class SyncService {
+  /// Quantidade máxima de alterações por requisição de envio aceita pela
+  /// API (validação `changes.max(100)` do servidor).
+  static const int maxChangesPerRequest = 100;
+
   final SyncRepository _syncRepository;
   final CategoryRepository _categoryRepository;
   final FinancialTransactionRepository _transactionRepository;
@@ -72,11 +78,23 @@ class SyncService {
 
     if (changes.isEmpty) return;
 
-    // 3. Envia as alterações para a API.
-    final response = await _syncRepository.push(changes: changes);
+    // 3. Envia as alterações em lotes de até [maxChangesPerRequest], o
+    // limite aceito pela API. Os lotes seguem a ordem de dependência, de
+    // modo que categorias e produtos chegam antes dos registros que os
+    // referenciam.
+    for (var start = 0; start < changes.length; start += maxChangesPerRequest) {
+      final batch = changes.sublist(
+        start,
+        min(start + maxChangesPerRequest, changes.length),
+      );
 
-    // 4. Atualiza localmente somente os registros confirmados pelo servidor.
-    await _processPushResponse(response, changes);
+      final response = await _syncRepository.push(changes: batch);
+
+      // 4. Atualiza localmente somente os registros confirmados pelo
+      // servidor. Um lote confirmado não é reenviado se um lote seguinte
+      // falhar.
+      await _processPushResponse(response, batch);
+    }
   }
 
   Future<void> pullRemoteChanges() async {
@@ -311,6 +329,23 @@ class SyncService {
       if (change == null) continue;
 
       if (result.isRejected) {
+        // Movimentação de estoque já aceita (imutável): o servidor devolve a
+        // versão que registrou, e ela substitui a local. Assim, a alteração
+        // recusada não faz o saldo do dispositivo divergir do servidor.
+        final serverData = result.serverData;
+
+        if (serverData != null) {
+          await _applyRemoteChange(
+            entity: result.entity,
+            uuid: result.uuid,
+            data: serverData,
+            userUuid: userUuid,
+            replacingLocalUpdatedAt: change.updatedAt,
+          );
+
+          continue;
+        }
+
         final message = result.message;
 
         switch (result.entity) {
