@@ -1,0 +1,23 @@
+Evidência da execução dos testes automatizados do aplicativo
+Repositório: https://github.com/lazaro-dev/glorious_tcc
+Commit testado: 32898e8
+Data da execução: 25/12/2026 02:09
+Ambiente: Windows 11, Flutter 3.52.0-0.2.pre, Dart SDK version: 3.15.0-171.0.dev
+Comando: flutter test --concurrency=1 --reporter expanded
+Arquivos de testes: test/features/auth, test/features/inventory e test/core/sync (testes TA01 a TA14)
+------------------------------------------------------------------
+00:00 +0: test/core/sync/sync_service_test.dart: TA08 – registros confirmados ficam sincronizados, e uma edição feita durante a sincronização continua pendente
+00:00 +1: test/core/sync/sync_service_test.dart: TA09 – no conflito de edição (Last Write Wins), a versão do servidor substitui a versão local
+00:00 +2: test/core/sync/sync_service_test.dart: TA10 – uma saída rejeitada por saldo insuficiente fica identificada, sai do saldo local e o saldo passa a ser o do servidor
+00:00 +3: test/core/sync/sync_service_test.dart: TA11 – a saída rejeitada, corrigida para caber no saldo, volta a ficar pendente e é aceita na nova tentativa
+00:00 +4: test/core/sync/sync_service_test.dart: TA12 – quando o servidor recusa a alteração de uma movimentação já aceita, a versão do servidor é restaurada no dispositivo
+00:00 +5: test/core/sync/sync_service_test.dart: TA13 – o recebimento grava os registros de outro dispositivo como sincronizados, sem sobrescrever edições locais pendentes
+00:00 +6: test/core/sync/sync_service_test.dart: TA14 – após um longo período sem conexão, as alterações pendentes são enviadas em lotes de até 100, na ordem de dependência
+00:01 +7: test/features/auth/local_authentication_test.dart: TA01 – Credencial local para o login offline aceita a senha correta, recusa a incorreta e não guarda a senha
+00:04 +8: test/features/auth/local_authentication_test.dart: Login sem conexão com o servidor TA02 – após um login online no dispositivo, a mesma conta entra sem conexão com a credencial local
+00:06 +9: test/features/auth/local_authentication_test.dart: Login sem conexão com o servidor TA03 – uma conta que nunca entrou online no dispositivo não entra sem conexão
+00:07 +10: test/features/inventory/stock_movement_rules_test.dart: TA04 – movimentações registradas sem conexão ficam pendentes e compõem o saldo provisório
+00:07 +11: test/features/inventory/stock_movement_rules_test.dart: TA05 – uma saída acima do saldo local é impedida no dispositivo
+00:07 +12: test/features/inventory/stock_movement_rules_test.dart: TA06 – uma movimentação sincronizada não pode ser alterada nem excluída no aplicativo
+00:07 +13: test/features/inventory/stock_movement_rules_test.dart: TA07 – a exclusão de uma movimentação ainda não sincronizada a remove do dispositivo, sem enviá-la ao servidor
+00:07 +14: All tests passed!
